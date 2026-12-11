@@ -1,0 +1,12 @@
+ Did you include a brief summary of how Copilot assisted in each step of the development process?
+
+I got assisted  in each step of the development process, with the possibility to enhance each part further.
+In defining the basis for the project, I got help with the structure. Then help with implementation of each part in a rough first version.
+
+Event Card component: Generated the initial structure and suggested improvements for readability and best practices.
+Data binding: Suggested and refined the @bind syntax, including @bind:event="oninput" for live updates.
+Mock data and model: Helped design a simple Event model and sample data.
+Routing: Generated the @page routes and NavLink navigation between the event list, details, and registration pages, and helped verify that the paths follow best practices.
+Refinement: I reviewed suggestions, kept the ones that improved the code, and adjusted the rest myself. 
+
+

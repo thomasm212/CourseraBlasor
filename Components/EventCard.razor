@@ -1,0 +1,25 @@
+<NavLink class="card h-100 text-decoration-none text-reset" href="@($"/events/{Event.Id}")">
+    <div class="card-body">
+        <h2 class="card-title h5">@Event.Name</h2>
+        <p class="card-text">
+            <span class="me-2" aria-hidden="true">📅</span>@Event.Date.ToString("dd-MM-yyyy")
+        </p>
+        <p class="card-text">@Event.Location</p>
+        <p class="card-text">
+            <span class="badge text-bg-secondary me-1">@RegisteredCount registered</span>
+            <span class="badge text-bg-success">@CheckedInCount checked in</span>
+        </p>
+        <span class="btn btn-primary">View event</span>
+    </div>
+</NavLink>
+
+@code {
+    [Parameter, EditorRequired]
+    public Event Event { get; set; } = default!;
+
+    [Parameter]
+    public int RegisteredCount { get; set; }
+
+    [Parameter]
+    public int CheckedInCount { get; set; }
+}

@@ -1,0 +1,48 @@
+@page "/events/create"
+@inject NavigationManager Navigation
+@inject EventService Events
+@inject ILogger<EventCreate> Logger
+
+<PageTitle>Create event</PageTitle>
+
+<h1>Create event</h1>
+
+<EditForm Model="@NewEvent" OnValidSubmit="@CreateEvent" OnInvalidSubmit="@LogInvalidSubmit">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label for="event-name" class="form-label">Name</label>
+        <InputText id="event-name" class="form-control" @bind-Value="NewEvent.Name" />
+        <ValidationMessage For="@(() => NewEvent.Name)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="event-date" class="form-label">Date</label>
+        <InputDate id="event-date" class="form-control" @bind-Value="NewEvent.Date" />
+        <ValidationMessage For="@(() => NewEvent.Date)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="event-location" class="form-label">Location</label>
+        <InputText id="event-location" class="form-control" @bind-Value="NewEvent.Location" />
+        <ValidationMessage For="@(() => NewEvent.Location)" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Create event</button>
+    <NavLink href="/" class="btn btn-secondary ms-2">Cancel</NavLink>
+</EditForm>
+
+@code {
+    private Event NewEvent { get; } = new() { Date = DateTime.Today };
+
+    private void CreateEvent()
+    {
+        var created = Events.Add(NewEvent);
+        Navigation.NavigateTo($"/events/{created.Id}");
+    }
+
+    private void LogInvalidSubmit(EditContext context) =>
+        Logger.LogDebug("Create event form submitted with {ErrorCount} validation error(s)",
+            context.GetValidationMessages().Count());
+}

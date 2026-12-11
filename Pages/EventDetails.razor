@@ -1,0 +1,56 @@
+@page "/events/{Id:int}"
+@inject EventService Events
+@inject UserSessionService Session
+@inject AttendanceService Attendance
+@inject ILogger<EventDetails> Logger
+
+<PageTitle>@(SelectedEvent?.Name ?? "Event not found")</PageTitle>
+
+@if (SelectedEvent is { } eventItem)
+{
+    <h1>@eventItem.Name</h1>
+    <dl>
+        <dt>Date</dt>
+        <dd>@eventItem.Date.ToString("dd-MM-yyyy")</dd>
+        <dt>Location</dt>
+        <dd>@eventItem.Location</dd>
+        <dt>Participants</dt>
+        <dd>
+            @Attendance.RegisteredCount(eventItem.Id) registered,
+            @Attendance.CheckedInCount(eventItem.Id) checked in
+            (<NavLink href="@($"/attendance/{eventItem.Id}")">view attendance</NavLink>)
+        </dd>
+    </dl>
+
+    @if (IsCurrentUserRegistered(eventItem.Id))
+    {
+        <p class="text-success">You are registered for this event.</p>
+    }
+
+    <NavLink href="@($"/register/{eventItem.Id}")" class="btn btn-primary me-2">Register attendee</NavLink>
+}
+else
+{
+    <h1>Event not found</h1>
+    <p>No event exists with ID @Id.</p>
+}
+
+<NavLink href="/" class="btn btn-secondary">Back to events</NavLink>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Event? SelectedEvent => Events.GetById(Id);
+
+    protected override void OnParametersSet()
+    {
+        if (SelectedEvent is null)
+        {
+            Logger.LogWarning("Event details requested for unknown event {EventId}", Id);
+        }
+    }
+
+    private bool IsCurrentUserRegistered(int eventId) =>
+        Session.Email is { } email && Attendance.IsRegistered(eventId, email);
+}

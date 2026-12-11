@@ -1,0 +1,125 @@
+@page "/attendance"
+@page "/attendance/{EventId:int}"
+@implements IDisposable
+@inject EventService Events
+@inject AttendanceService Tracker
+
+<PageTitle>Attendance</PageTitle>
+
+<h1>Attendance</h1>
+
+@if (Events.Events.Count == 0)
+{
+    <p>No events are available.</p>
+}
+else
+{
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Event</th>
+                <th>Date</th>
+                <th class="text-end">Registered</th>
+                <th class="text-end">Checked in</th>
+                <th class="text-end">Attendance</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var eventItem in Events.Events.OrderBy(e => e.Date))
+            {
+                <tr class="@(eventItem.Id == EventId ? "table-active" : null)">
+                    <td>@eventItem.Name</td>
+                    <td>@eventItem.Date.ToString("dd-MM-yyyy")</td>
+                    <td class="text-end">@Tracker.RegisteredCount(eventItem.Id)</td>
+                    <td class="text-end">@Tracker.CheckedInCount(eventItem.Id)</td>
+                    <td class="text-end">@Tracker.AttendanceRate(eventItem.Id).ToString("P0")</td>
+                    <td class="text-end">
+                        <NavLink href="@($"/attendance/{eventItem.Id}")" class="btn btn-sm btn-outline-primary">Attendees</NavLink>
+                    </td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="fw-bold">
+                <td colspan="2">Total</td>
+                <td class="text-end">@Events.Events.Sum(e => Tracker.RegisteredCount(e.Id))</td>
+                <td class="text-end">@Events.Events.Sum(e => Tracker.CheckedInCount(e.Id))</td>
+                <td colspan="2"></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    @if (SelectedEvent is { } selected)
+    {
+        var attendees = Tracker.GetAttendees(selected.Id);
+
+        <h2 class="h4 mt-4">@selected.Name: attendees</h2>
+
+        @if (attendees.Count == 0)
+        {
+            <p>No one has registered for this event yet.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Registered</th>
+                        <th>Checked in</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var attendee in attendees)
+                    {
+                        <tr>
+                            <td>@attendee.Name</td>
+                            <td>@attendee.Email</td>
+                            <td>@attendee.RegisteredAt.ToString("dd-MM-yyyy HH:mm")</td>
+                            <td>
+                                @if (attendee.CheckedInAt is { } checkedInAt)
+                                {
+                                    <span class="text-success">✔ @checkedInAt.ToString("HH:mm")</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Not yet</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <button type="button"
+                                        class="btn btn-sm @(attendee.CheckedIn ? "btn-outline-secondary" : "btn-success")"
+                                        @onclick="() => Tracker.SetCheckedInAsync(attendee.Id, !attendee.CheckedIn)">
+                                    @(attendee.CheckedIn ? "Undo check-in" : "Check in")
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger ms-1"
+                                        @onclick="() => Tracker.RemoveAsync(attendee.Id)">
+                                    Remove
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+    else if (EventId is not null)
+    {
+        <p>No event exists with ID @EventId.</p>
+    }
+}
+
+@code {
+    [Parameter] public int? EventId { get; set; }
+
+    private Event? SelectedEvent => EventId is { } id ? Events.GetById(id) : null;
+
+    protected override void OnInitialized() => Tracker.OnChange += HandleChange;
+
+    private void HandleChange() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Tracker.OnChange -= HandleChange;
+}

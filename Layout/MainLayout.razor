@@ -1,0 +1,46 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject UserSessionService Session
+@inject AttendanceService Attendance
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4">
+            @if (Session.IsIdentified)
+            {
+                var registrations = Attendance.RegistrationCountFor(Session.Email!);
+
+                <span class="me-3">
+                    Signed in as <strong>@Session.UserName</strong>
+                    (@registrations registration@(registrations == 1 ? "" : "s"))
+                </span>
+                <button class="btn btn-link p-0 me-3" type="button" @onclick="Session.EndSessionAsync">End session</button>
+            }
+            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Session.OnChange += HandleChange;
+        Attendance.OnChange += HandleChange;
+    }
+
+    private void HandleChange() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.OnChange -= HandleChange;
+        Attendance.OnChange -= HandleChange;
+    }
+}

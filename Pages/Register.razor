@@ -1,0 +1,134 @@
+@page "/register/{Id:int}"
+@using System.ComponentModel.DataAnnotations
+@implements IDisposable
+@inject EventService Events
+@inject UserSessionService Session
+@inject AttendanceService Attendance
+@inject ILogger<Register> Logger
+
+<PageTitle>Register</PageTitle>
+
+@if (SelectedEvent is { } eventItem)
+{
+    var attendees = Attendance.GetAttendees(eventItem.Id);
+
+    <h1>Register for event</h1>
+    <p>Event: @eventItem.Name</p>
+
+    @if (lastRegisteredName is not null)
+    {
+        <p class="alert alert-success">@lastRegisteredName is now registered. You can register more attendees below.</p>
+    }
+
+    <EditForm Model="@registration" OnValidSubmit="@Submit" OnInvalidSubmit="@LogInvalidSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        @if (errorMessage is not null)
+        {
+            <p class="alert alert-danger">@errorMessage</p>
+        }
+
+        <InputText class="form-control mb-2" placeholder="Name" @bind-Value="registration.Name" />
+        <ValidationMessage For="@(() => registration.Name)" />
+        <InputText class="form-control mb-2" type="email" placeholder="Email" @bind-Value="registration.Email" />
+        <ValidationMessage For="@(() => registration.Email)" />
+        <button class="btn btn-primary" type="submit">Register</button>
+    </EditForm>
+
+    <h2 class="h5 mt-4">Registered attendees (@attendees.Count)</h2>
+    @if (attendees.Count == 0)
+    {
+        <p class="text-muted">No one has registered yet.</p>
+    }
+    else
+    {
+        <ul class="list-group mb-3">
+            @foreach (var attendee in attendees)
+            {
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>@attendee.Name</span>
+                    <span class="text-muted">@attendee.Email</span>
+                </li>
+            }
+        </ul>
+    }
+
+    <NavLink href="@($"/events/{eventItem.Id}")" class="btn btn-secondary mt-3">Back to event</NavLink>
+}
+else
+{
+    <h1>Event not found</h1>
+    <p>No event exists with ID @Id.</p>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private Registration registration = new();
+    private string? errorMessage;
+    private string? lastRegisteredName;
+    private int? loadedEventId;
+    private Event? SelectedEvent => Events.GetById(Id);
+
+    protected override void OnInitialized() => Attendance.OnChange += HandleChange;
+
+    private void HandleChange() => _ = InvokeAsync(StateHasChanged);
+
+    protected override void OnParametersSet()
+    {
+        // Only reset the form when navigating to a different event, not on every re-render.
+        if (loadedEventId == Id)
+        {
+            return;
+        }
+
+        loadedEventId = Id;
+        if (SelectedEvent is null)
+        {
+            Logger.LogWarning("Registration page opened for unknown event {EventId}", Id);
+        }
+
+        lastRegisteredName = null;
+        errorMessage = null;
+
+        // Prefill with the session user's details, unless they are already registered here.
+        var sessionUserRegistered = Session.Email is { } email && Attendance.IsRegistered(Id, email);
+        registration = sessionUserRegistered
+            ? new Registration()
+            : new Registration { Name = Session.UserName ?? "", Email = Session.Email ?? "" };
+    }
+
+    private async Task Submit()
+    {
+        errorMessage = null;
+        lastRegisteredName = null;
+
+        if (!await Attendance.RegisterAsync(Id, registration.Name, registration.Email))
+        {
+            errorMessage = "This email is already registered for this event.";
+            return;
+        }
+
+        await Session.IdentifyAsync(registration.Name, registration.Email);
+        lastRegisteredName = registration.Name.Trim();
+
+        // Fresh, empty form for the next attendee.
+        registration = new Registration();
+    }
+
+    private void LogInvalidSubmit(EditContext context) =>
+        Logger.LogDebug("Registration form for event {EventId} submitted with {ErrorCount} validation error(s)",
+            Id, context.GetValidationMessages().Count());
+
+    public void Dispose() => Attendance.OnChange -= HandleChange;
+
+    private sealed class Registration
+    {
+        [Required(ErrorMessage = "Name is required.")]
+        [StringLength(100, ErrorMessage = "Name can be at most 100 characters.")]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "Email is required.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = "";
+    }
+}
